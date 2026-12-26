@@ -1,0 +1,44 @@
+# Raw & preprocessed datasets (never push datasets to GitHub)
+data/*
+!data/README.md
+!data/kmu-fed/
+!data/kdef/
+data/kmu-fed/*
+!data/kmu-fed/.gitkeep
+data/kdef/*
+!data/kdef/.gitkeep
+
+# Large model checkpoints, archives, and HDF5 files
+*.pt
+*.pth
+*.ckpt
+*.h5
+*.hdf5
+*.zip
+*.tar
+*.tar.gz
+*.rar
+*.7z
+
+# Python & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.cache/
+.pytest_cache/
+.mypy_cache/
+
+# Jupyter / Kaggle notebooks temporary checkpoints
+.ipynb_checkpoints/
+
+# macOS & editor clutter
+.DS_Store
+.AppleDouble
+.LSOverride
+*.swp
+*.swo
+.vscode/
+.idea/
