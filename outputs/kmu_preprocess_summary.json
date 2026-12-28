@@ -16,19 +16,8 @@
     "sad": 180,
     "surprise": 200
   },
-  "mtcnn_detected": 1068,
-  "center_crop_fallback": 38,
-  "fallback_examples": [
-    "angry/05_AN_uj_045.jpg",
-    "angry/05_AN_uj_046.jpg",
-    "angry/05_AN_uj_047.jpg",
-    "disgust/05_DI_uj_031.jpg",
-    "disgust/05_DI_uj_032.jpg",
-    "disgust/05_DI_uj_033.jpg",
-    "disgust/05_DI_uj_034.jpg",
-    "disgust/05_DI_uj_035.jpg",
-    "disgust/05_DI_uj_036.jpg",
-    "disgust/05_DI_uj_037.jpg"
-  ],
-  "elapsed_seconds": 40.93
+  "mtcnn_detected": 1106,
+  "center_crop_fallback": 0,
+  "fallback_examples": [],
+  "elapsed_seconds": 45.94
 }

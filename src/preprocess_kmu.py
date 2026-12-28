@@ -16,7 +16,7 @@ import h5py
 import numpy as np
 import torch
 from facenet_pytorch import MTCNN
-from PIL import Image
+from PIL import Image, ImageOps
 from tqdm import tqdm
 
 
@@ -60,6 +60,7 @@ def find_class_dir(input_dir: Path, aliases: list[str]) -> Path:
 def crop_face_mtcnn(
     img: Image.Image,
     mtcnn: MTCNN,
+    mtcnn_relaxed: MTCNN | None = None,
     target_size: int = 224,
     detect_max_side: int = 640,
     margin_ratio: float = 0.15,
@@ -73,6 +74,11 @@ def crop_face_mtcnn(
         small = img
 
     boxes, probs = mtcnn.detect(small)
+    if (boxes is None or len(boxes) == 0) and mtcnn_relaxed is not None:
+        boxes, probs = mtcnn_relaxed.detect(small)
+    if (boxes is None or len(boxes) == 0) and mtcnn_relaxed is not None:
+        boxes, probs = mtcnn_relaxed.detect(ImageOps.autocontrast(small))
+
     if boxes is not None and len(boxes) > 0:
         # Pick highest-confidence (or largest) detected face
         best_idx = int(np.argmax(probs)) if probs is not None else 0
@@ -125,6 +131,9 @@ def main() -> None:
     t0 = time.time()
     with allow_legacy_torch_load():
         mtcnn = MTCNN(keep_all=True, device="cpu")
+        mtcnn_relaxed = MTCNN(
+            keep_all=True, device="cpu", thresholds=[0.4, 0.5, 0.5], min_face_size=15
+        )
 
     data_x: list[np.ndarray] = []
     data_y: list[int] = []
@@ -145,7 +154,9 @@ def main() -> None:
             fpath = cls_dir / fname
             with Image.open(fpath) as im:
                 rgb = im.convert("RGB")
-                cropped, detected = crop_face_mtcnn(rgb, mtcnn, target_size=args.img_size)
+                cropped, detected = crop_face_mtcnn(
+                    rgb, mtcnn, mtcnn_relaxed=mtcnn_relaxed, target_size=args.img_size
+                )
             data_x.append(cropped)
             data_y.append(label_idx)
             filenames.append(f"{canon_name}/{fname}")
