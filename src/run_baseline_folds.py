@@ -285,6 +285,8 @@ def train_single_fold(
     no_blur_jitter: bool,
     num_workers: int,
     multi_gpu: bool,
+    patience: int,
+    resume: bool,
     exp_dir: Path,
     ckpt_dir: Path,
     device: torch.device,
@@ -292,6 +294,7 @@ def train_single_fold(
     metrics_path = exp_dir / f"fold{fold}_clean_metrics.json"
     preds_path = exp_dir / f"fold{fold}_clean_predictions.csv"
     ckpt_path = ckpt_dir / f"{dataset_key}_{num_folds}fold_fold{fold}_best.pt"
+    last_ckpt_path = ckpt_dir / f"{dataset_key}_{num_folds}fold_fold{fold}_last.pt"
 
     set_seed(seed + fold)
     train_idx, test_idx = build_fold_indices(
@@ -326,13 +329,31 @@ def train_single_fold(
     criterion = nn.CrossEntropyLoss()
     optimizer = optim.Adam(model.parameters(), lr=lr)
 
+    start_epoch = 1
     best_acc = -1.0
     best_epoch = 0
     best_eval = None
+    no_improve_epochs = 0
     history: list[dict] = []
 
+    if resume and last_ckpt_path.is_file():
+        with allow_legacy_torch_load():
+            last_state = torch.load(last_ckpt_path, map_location=device)
+        target_mod = model.module if isinstance(model, nn.DataParallel) else model
+        target_mod.load_state_dict(last_state["model_state_dict"])
+        optimizer.load_state_dict(last_state["optimizer_state_dict"])
+        start_epoch = int(last_state["epoch"]) + 1
+        best_acc = float(last_state.get("best_acc", -1.0))
+        best_epoch = int(last_state.get("best_epoch", 0))
+        no_improve_epochs = int(last_state.get("no_improve_epochs", 0))
+        history = list(last_state.get("history", []))
+        print(
+            f"[Resume] Loaded {last_ckpt_path} — resuming at epoch {start_epoch}/{epochs} "
+            f"(best so far: {best_acc * 100:.2f}% at epoch {best_epoch})"
+        )
+
     t_start = time.time()
-    for epoch in range(1, epochs + 1):
+    for epoch in range(start_epoch, epochs + 1):
         ep_t0 = time.time()
         model.train()
         running_loss = 0.0
@@ -374,6 +395,7 @@ def train_single_fold(
             best_acc = eval_res["accuracy"]
             best_epoch = epoch
             best_eval = eval_res
+            no_improve_epochs = 0
             ckpt_dir.mkdir(parents=True, exist_ok=True)
             torch.save(
                 {
@@ -392,6 +414,22 @@ def train_single_fold(
                 ckpt_path,
             )
             marker = " *BEST*"
+        else:
+            no_improve_epochs += 1
+
+        ckpt_dir.mkdir(parents=True, exist_ok=True)
+        torch.save(
+            {
+                "model_state_dict": unwrap_state_dict(model),
+                "optimizer_state_dict": optimizer.state_dict(),
+                "epoch": epoch,
+                "best_acc": best_acc,
+                "best_epoch": best_epoch,
+                "no_improve_epochs": no_improve_epochs,
+                "history": history,
+            },
+            last_ckpt_path,
+        )
 
         if epoch == 1 or epoch == epochs or epoch % 5 == 0 or marker:
             print(
@@ -400,8 +438,22 @@ def train_single_fold(
                 f"Test Loss: {eval_res['loss']:.4f} Acc: {eval_res['accuracy'] * 100:5.2f}%{marker}"
             )
 
+        if patience > 0 and no_improve_epochs >= patience:
+            print(
+                f"Early stopping Fold {fold:02d} at epoch {epoch} "
+                f"(no test accuracy improvement for {patience} epochs; best={best_acc * 100:.2f}% at epoch {best_epoch})"
+            )
+            break
+
     total_sec = time.time() - t_start
-    assert best_eval is not None
+    if best_eval is None:
+        if ckpt_path.is_file():
+            with allow_legacy_torch_load():
+                best_state = torch.load(ckpt_path, map_location=device)
+            target_mod = model.module if isinstance(model, nn.DataParallel) else model
+            target_mod.load_state_dict(best_state["model_state_dict"])
+        best_eval = evaluate(model, test_loader, criterion, device)
+        best_acc = float(best_eval["accuracy"])
 
     macro_p, macro_r, macro_f1, _ = precision_recall_fscore_support(
         best_eval["y_true"], best_eval["y_pred"], average="macro", zero_division=0
@@ -497,6 +549,8 @@ def main() -> None:
     parser.add_argument("--num-workers", type=int, default=0, help="DataLoader workers (use 2 on Kaggle GPU)")
     parser.add_argument("--multi-gpu", action="store_true", help="Enable DataParallel when >1 CUDA GPU is available")
     parser.add_argument("--no-blur-jitter", action="store_true", help="Disable train-time GaussianBlur & ColorJitter")
+    parser.add_argument("--patience", type=int, default=0, help="Early-stop patience in epochs (0 = disabled)")
+    parser.add_argument("--resume", action="store_true", help="Resume training from *_last.pt checkpoint if present")
     parser.add_argument("--skip-existing", action="store_true", help="Skip folds whose clean_metrics.json already exists")
     parser.add_argument(
         "--exp-dir",
@@ -567,6 +621,8 @@ def main() -> None:
             no_blur_jitter=args.no_blur_jitter,
             num_workers=args.num_workers,
             multi_gpu=args.multi_gpu,
+            patience=args.patience,
+            resume=args.resume,
             exp_dir=exp_dir,
             ckpt_dir=args.ckpt_dir,
             device=device,
