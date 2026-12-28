@@ -1,0 +1,39 @@
+{
+  "input_dir": "data/kdef/KDEF_and_AKDEF/KDEF",
+  "output_h5": "data/kdef/kdef_mtcnn_224.h5",
+  "total_images": 4900,
+  "image_shape": [
+    4900,
+    224,
+    224,
+    3
+  ],
+  "class_counts": {
+    "afraid": 700,
+    "angry": 700,
+    "disgust": 700,
+    "happy": 700,
+    "neutral": 700,
+    "sad": 700,
+    "surprise": 700
+  },
+  "errata_applied": [
+    "AF31/AF31V.JPG -> SA",
+    "AM31/AM31H.JPG -> SU"
+  ],
+  "mtcnn_detected": 4871,
+  "center_crop_fallback": 29,
+  "fallback_examples": [
+    "afraid/AF10AFFR.JPG",
+    "afraid/BF30AFFL.JPG",
+    "afraid/BF30AFFR.JPG",
+    "angry/BF21ANFR.JPG",
+    "angry/BF30ANFR.JPG",
+    "disgust/AF20DIHL.JPG",
+    "disgust/AM25DIFL.JPG",
+    "disgust/AM34DIFR.JPG",
+    "disgust/BF30DIFR.JPG",
+    "disgust/BM21DIFL.JPG"
+  ],
+  "elapsed_seconds": 169.24
+}
