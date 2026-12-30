@@ -56,17 +56,25 @@ python src/run_baseline_folds.py --dataset kdef --num-folds 10 --folds 1-10 --sk
 python src/aggregate_folds.py --exp-dir outputs/kmu_10fold
 ```
 
-## Extension 4 Overview
+## Extension 4 Overview & Workflow
 
-1. **Baseline Reproduction:** Run the unmodified ShuffViT-DFER model on clean KMU-FED test images and compare against the paper's reported numbers.
-2. **Controlled Degradations (Test Split Only):**
-   - Gaussian blur
-   - Reduced brightness
-   - Gaussian noise
-3. **Evaluation & Visuals:** Compare Clean vs. Degraded performance using accuracy, precision, recall, F1-score, per-class metrics, severity curves, and confusion matrices.
+### Official Objectives
+1. **Baseline Reproduction (KMU-FED 10-Fold CV):** Reimplement the unmodified ShuffViT-DFER architecture and reproduce its clean 10-fold performance on **KMU-FED** (comparing against the paper's `97.273%`). *(KDEF is optional and not required by the Extension 4 specification.)*
+2. **Controlled Test-Time Degradations (5 Severity Levels Each):** Keep trained fold checkpoints fixed and apply controlled distortions **only to test images**:
+   - **Gaussian blur** (increasing kernel size / $\sigma$, simulating out-of-focus or motion-blurred cabin cameras)
+   - **Reduced brightness** (decreasing brightness factor $\gamma / \alpha$, simulating night / low-light driving)
+   - **Gaussian noise** (increasing additive pixel noise $\sigma$, simulating sensor noise in low-light IR/NIR cameras)
+3. **Clean vs. Degraded Quantitative Comparison (10-Fold Mean ± Std):**
+   - Overall **Accuracy**, **Macro/Weighted Precision**, **Recall**, and **F1-Score**
+   - **Per-class recognition performance** (Precision, Recall, F1 per emotion across severities to identify which expressions degrade fastest)
+   - **Distortion & severity ranking** (absolute accuracy drop $\Delta\text{Acc}$ and relative retention $\text{Acc}_{\text{deg}} / \text{Acc}_{\text{clean}}$ across distortion types and severity levels)
+4. **Prediction Reliability & Failure Analysis:**
+   - **Confidence & calibration under degradation:** Mean softmax confidence on correct vs. misclassified samples and **prediction flip rate** (how often clean predictions change under distortion, and whether the model becomes dangerously overconfident when wrong)
+   - **Training-augmentation insight:** Analyze how the paper's built-in training augmentations (`GaussianBlur` + `ColorJitter`, with *no* Gaussian noise) affect robustness across the three distortion types
+   - **Visual diagnostics:** Sample face grid across severity levels, severity degradation curves, per-class F1 heatmaps, and side-by-side Clean vs. Degraded confusion matrices
 
 ## Local → GitHub → Kaggle Workflow
 
-- **Local (Antigravity):** Organize code, inspect/fix data loaders, run a quick 1-fold smoke test, and build `src/` modules.
-- **GitHub:** Push code, `src/`, `notebooks/`, and small metric/chart summaries (datasets and `.h5`/`.pt` files are automatically ignored by `.gitignore`).
-- **Kaggle:** Upload `kmu-fed` (and optionally `kdef`) as private Kaggle Datasets, pull this repo (or copy the clean scripts into `notebooks/`), run full training/evaluation on Kaggle GPU, and export the final presentation notebook (+ HTML/PDF backup).
+- **Local (Antigravity):** Organize code, preprocess `kmu_mtcnn_224.h5`, run 1-fold smoke test, and build `src/` scripts for 10-fold baseline + Extension 4 degradation evaluation & plotting.
+- **GitHub:** Push code, `src/`, `notebooks/`, and metric/chart summaries (datasets and `.h5`/`.pt` files are ignored by `.gitignore`).
+- **Kaggle GPU:** Upload `kmu_mtcnn_224.h5` (159 MB) as a private Kaggle Dataset, clone this repo, run 10-fold KMU-FED baseline training once (saving all 10 fold checkpoints), evaluate all Extension 4 degradations across all 10 folds, and export the final presentation notebook (+ HTML/PDF backup).
